@@ -1,0 +1,38 @@
+#!/bin/sh
+# Installation bzw. Aktualisierung der CCU Shelly Bridge
+cd "$(dirname "$0")" || exit 1
+
+if ! mount | grep -q " /usr/local "; then
+  mount /usr/local 2>/dev/null
+fi
+
+ADDON_DIR=/usr/local/addons/shellybridge
+WWW_DIR=/usr/local/etc/config/addons/www/shellybridge
+
+case "$(uname -m)" in
+  aarch64|arm64) ARCH=arm64 ;;
+  arm*) ARCH=arm ;;
+  x86_64|amd64) ARCH=amd64 ;;
+  *) echo "Nicht unterstuetzte Architektur: $(uname -m)"; exit 1 ;;
+esac
+[ -f "addon/bin/shellybridge-$ARCH" ] || { echo "Kein Programm fuer $ARCH enthalten"; exit 1; }
+
+[ -x /usr/local/etc/config/rc.d/shellybridge ] && /usr/local/etc/config/rc.d/shellybridge stop
+
+mkdir -p "$ADDON_DIR" "$WWW_DIR" /usr/local/etc/config/rc.d
+rm -rf "$WWW_DIR/assets"
+cp -af addon/www/. "$WWW_DIR/"
+cp -af "addon/bin/shellybridge-$ARCH" "$ADDON_DIR/shellybridge.new" && mv -f "$ADDON_DIR/shellybridge.new" "$ADDON_DIR/shellybridge"
+cp -af addon/VERSION "$ADDON_DIR/VERSION"
+cp -af addon/rc.d/shellybridge /usr/local/etc/config/rc.d/shellybridge
+chmod 755 "$ADDON_DIR/shellybridge" /usr/local/etc/config/rc.d/shellybridge "$WWW_DIR/api.cgi"
+chmod -R a+rX "$WWW_DIR"
+
+# Schnittstelle fuer die Logikschicht eintragen (wird nach dem Neustart der Zentrale aktiv)
+IFLIST=/usr/local/etc/config/InterfacesList.xml
+if [ -f "$IFLIST" ] && ! grep -q "<name>Shelly</name>" "$IFLIST"; then
+  sed -i 's#</interfaces>#\t<ipc><name>Shelly</name><url>xmlrpc://127.0.0.1:2052</url><info>Shelly</info></ipc>\n</interfaces>#' "$IFLIST"
+fi
+
+sync
+exit 0
