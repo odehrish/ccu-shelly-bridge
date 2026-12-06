@@ -1,0 +1,79 @@
+#!/bin/sh
+# CCU Shelly Bridge – Start/Stopp des Dienstes und Eintrag im Add-on-Menue der Zentrale
+
+ADDON=shellybridge
+ADDON_DIR=/usr/local/addons/$ADDON
+WWW_DIR=/usr/local/etc/config/addons/www/$ADDON
+BIN=$ADDON_DIR/shellybridge
+CONFIG=$ADDON_DIR/config.json
+LOG=/var/log/shellybridge.log
+PIDFILE=/var/run/shellybridge.pid
+BINPID=/var/run/shellybridge.bin.pid
+RUNFLAG=/var/run/shellybridge.run
+IFLIST=/usr/local/etc/config/InterfacesList.xml
+
+add_interface() {
+  [ -f "$IFLIST" ] || return 0
+  grep -q "<name>Shelly</name>" "$IFLIST" && return 0
+  sed -i 's#</interfaces>#\t<ipc><name>Shelly</name><url>xmlrpc://127.0.0.1:2052</url><info>Shelly</info></ipc>\n</interfaces>#' "$IFLIST"
+}
+
+remove_interface() {
+  [ -f "$IFLIST" ] && sed -i '/<name>Shelly<\/name>/d' "$IFLIST"
+}
+
+start() {
+  [ -x "$BIN" ] || return 1
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then return 0; fi
+  add_interface
+  touch "$RUNFLAG"
+  # bei einem Absturz nach 5 Sekunden neu starten
+  ( while [ -e "$RUNFLAG" ]; do
+      "$BIN" -config "$CONFIG" -log "$LOG" &
+      echo $! > "$BINPID"
+      wait $!
+      [ -e "$RUNFLAG" ] && sleep 5
+    done ) </dev/null >/dev/null 2>&1 &
+  echo $! > "$PIDFILE"
+}
+
+stop() {
+  rm -f "$RUNFLAG"
+  [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null
+  [ -f "$BINPID" ] && kill "$(cat "$BINPID")" 2>/dev/null
+  rm -f "$PIDFILE" "$BINPID"
+  sleep 1
+}
+
+case "$1" in
+  ""|start|init)
+    start
+    ;;
+  stop)
+    stop
+    ;;
+  restart|reload)
+    stop
+    start
+    ;;
+  info)
+    echo "Info: <b>CCU Shelly Bridge</b> &ndash; Shelly-Ger&auml;te (Plus, Pro, Gen3, Gen4, Gen1, BLU und Shelly Cloud) als Ger&auml;te der Zentrale.<br>"
+    echo "Info: <a href='/addons/shellybridge/' target='_blank'>http://&lt;CCU&gt;/addons/shellybridge/</a>"
+    echo "Version: $(cat $ADDON_DIR/VERSION 2>/dev/null)"
+    echo "Name: CCU Shelly Bridge"
+    echo "Operations: uninstall restart"
+    echo "Config-Url: /addons/shellybridge/"
+    echo "Update: "
+    ;;
+  uninstall)
+    stop
+    remove_interface
+    rm -rf "$ADDON_DIR" "$WWW_DIR"
+    rm -f /usr/local/etc/config/rc.d/$ADDON "$LOG" "$LOG.old"
+    ;;
+  *)
+    echo "Aufruf: $0 {start|stop|restart|info|uninstall}"
+    exit 1
+    ;;
+esac
+exit 0
