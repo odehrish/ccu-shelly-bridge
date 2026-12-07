@@ -63,7 +63,6 @@ case "$1" in
     echo "Name: CCU Shelly Bridge"
     echo "Operations: uninstall restart"
     echo "Config-Url: /addons/shellybridge/"
-    echo "Update: "
     ;;
   uninstall)
     stop
