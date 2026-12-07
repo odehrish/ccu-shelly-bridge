@@ -34,5 +34,15 @@ if [ -f "$IFLIST" ] && ! grep -q "<name>Shelly</name>" "$IFLIST"; then
   sed -i 's#</interfaces>#\t<ipc><name>Shelly</name><url>xmlrpc://127.0.0.1:2052</url><info>Shelly</info></ipc>\n</interfaces>#' "$IFLIST"
 fi
 
+# Dienst starten
+/usr/local/etc/config/rc.d/shellybridge start
+
 sync
-exit 0
+
+# Die Logikschicht laedt neue Schnittstellen nur beim Start. Solange sie sich noch nie bei der
+# Bridge angemeldet hat, einen Neustart anfordern (OpenCCU startet bei Rueckgabewert 10 neu,
+# die CCU3 startet nach jeder Installation ohnehin neu).
+if grep -q '"clients"' "$ADDON_DIR/config.json" 2>/dev/null; then
+  exit 0
+fi
+exit 10
