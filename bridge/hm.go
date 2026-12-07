@@ -16,6 +16,7 @@ import (
 // Schnittstelle zur Logikschicht der Zentrale (verhaelt sich wie eine Funkschnittstelle).
 
 type param struct {
+	Ctl   string // Steuerelement in der WebUI (CONTROL), leer = allgemeine Anzeige
 	ID    string
 	Type  string // BOOL FLOAT INTEGER ENUM ACTION STRING
 	Ops   int    // 1 lesen, 2 schreiben, 4 Ereignis
@@ -52,34 +53,44 @@ func pEnum(id string, ops int, list ...string) param {
 	return param{ID: id, Type: "ENUM", Ops: ops, Min: 0, Max: len(list) - 1, Def: 0, List: list, Flags: 1}
 }
 
+// Steuerelement der WebUI setzen (wie bei Homematic-Geraeten)
+func ctl(c string, p param) param {
+	p.Ctl = c
+	return p
+}
+
 // Kanaltyp und Datenpunkte je Rolle
 func roleChannel(role, comp string) (string, []param) {
 	switch role {
 	case "maintenance":
 		return "MAINTENANCE", nil
 	case "switch":
-		return "SWITCH", []param{pBool("STATE", opRW), pFloat("ON_TIME", opW, 0, 111600, "s")}
+		return "SWITCH", []param{ctl("SWITCH.STATE", pBool("STATE", opRW)), ctl("NONE", pFloat("ON_TIME", opW, 0, 111600, "s"))}
 	case "power":
-		return "POWERMETER", []param{
-			pFloat("POWER", opRE, -100000, 100000, "W"), pFloat("ENERGY_COUNTER", opRE, 0, 1e9, "Wh"),
-			pFloat("VOLTAGE", opRE, 0, 1000, "V"), pFloat("CURRENT", opRE, -100000, 100000, "mA")}
+		ps := []param{pFloat("POWER", opRE, -100000, 100000, "W"), pFloat("ENERGY_COUNTER", opRE, 0, 1e9, "Wh")}
+		// Gen1-Relais (meters) liefern weder Spannung noch Strom
+		if !strings.HasPrefix(comp, "meters:") {
+			ps = append(ps, pFloat("VOLTAGE", opRE, 0, 1000, "V"), pFloat("CURRENT", opRE, -100000, 100000, "mA"))
+		}
+		return "POWERMETER", ps
 	case "cover":
-		return "BLIND", []param{pFloat("LEVEL", opRW, 0, 1, "100%"), pAction("STOP", opW), pBool("WORKING", opRE),
-			pEnum("DIRECTION", opRE, "NONE", "UP", "DOWN", "UNDEFINED")}
+		return "BLIND", []param{ctl("BLIND.LEVEL", pFloat("LEVEL", opRW, 0, 1, "100%")), ctl("BLIND.STOP", pAction("STOP", opW)),
+			ctl("NONE", pBool("WORKING", opRE)), ctl("NONE", pEnum("DIRECTION", opRE, "NONE", "UP", "DOWN", "UNDEFINED"))}
 	case "light":
-		return "DIMMER", []param{pFloat("LEVEL", opRW, 0, 1, "100%"), pFloat("ON_TIME", opW, 0, 111600, "s"), pBool("WORKING", opRE)}
+		return "DIMMER", []param{ctl("DIMMER.LEVEL", pFloat("LEVEL", opRW, 0, 1, "100%")), ctl("NONE", pFloat("ON_TIME", opW, 0, 111600, "s")),
+			ctl("NONE", pBool("WORKING", opRE))}
 	case "button":
-		return "KEY_TRANSCEIVER", []param{pAction("PRESS_SHORT", opWE), pAction("PRESS_LONG", opWE)}
+		return "KEY_TRANSCEIVER", []param{ctl("BUTTON.SHORT", pAction("PRESS_SHORT", opWE)), ctl("BUTTON.LONG", pAction("PRESS_LONG", opWE))}
 	case "input":
-		return "SWITCH_TRANSMITTER", []param{pBool("STATE", opRE)}
+		return "SWITCH_TRANSMITTER", []param{ctl("SWITCH_TRANSMITTER.STATE", pBool("STATE", opRE))}
 	case "climate":
-		ps := []param{pFloat("ACTUAL_TEMPERATURE", opRE, -60, 150, "°C")}
+		ps := []param{ctl("CLIMATE_TRANSCEIVER.ACTUAL_TEMPERATURE", pFloat("ACTUAL_TEMPERATURE", opRE, -60, 150, "°C"))}
 		if strings.Contains(comp, "hum") {
-			ps = append(ps, pInt("HUMIDITY", opRE, 0, 100, "%"))
+			ps = append(ps, ctl("CLIMATE_TRANSCEIVER.HUMIDITY", pInt("HUMIDITY", opRE, 0, 100, "%")))
 		}
 		return "CLIMATE_TRANSCEIVER", ps
 	case "contact":
-		return "SHUTTER_CONTACT", []param{pEnum("STATE", opRE, "CLOSED", "OPEN")}
+		return "SHUTTER_CONTACT", []param{ctl("DOOR_SENSOR.STATE", pEnum("STATE", opRE, "CLOSED", "OPEN"))}
 	case "motion":
 		ps := []param{pBool("MOTION", opRE)}
 		if strings.Contains(comp, "lux") || strings.Contains(comp, "illum") {
@@ -119,7 +130,7 @@ func channelParams(d *Device, idx int) (string, []param) {
 
 func paramDesc(p param) map[string]any {
 	m := map[string]any{"ID": p.ID, "TYPE": p.Type, "OPERATIONS": p.Ops, "FLAGS": p.Flags, "UNIT": p.Unit,
-		"TAB_ORDER": 0, "CONTROL": "", "MIN": p.Min, "MAX": p.Max, "DEFAULT": p.Def}
+		"TAB_ORDER": 0, "CONTROL": p.Ctl, "MIN": p.Min, "MAX": p.Max, "DEFAULT": p.Def}
 	if p.Type == "ENUM" {
 		l := make([]any, len(p.List))
 		for i, s := range p.List {

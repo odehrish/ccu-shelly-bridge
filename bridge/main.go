@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-var version = "1.0.1"
+var version = "1.0.2"
 
 func main() {
 	cfgPath := flag.String("config", "/usr/local/addons/shellybridge/config.json", "Konfigurationsdatei")

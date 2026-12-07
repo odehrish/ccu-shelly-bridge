@@ -941,6 +941,18 @@ if (oDev) {
   oDev.ReadyConfig(true, false);
 }
 `)
+		// Steuerelemente der WebUI auch fuer bereits angelegte Datenpunkte nachziehen
+		for _, c := range d.Channels {
+			_, ps := channelParams(d, c.Index)
+			for _, p := range ps {
+				if p.Ctl == "" {
+					continue
+				}
+				dp := regaQuote(fmt.Sprintf("Shelly.%s:%d.%s", d.Address(), c.Index, p.ID))
+				cv := regaQuote(p.Ctl)
+				sb.WriteString("o = dom.GetObject(" + dp + "); if (o) { if (o.MetaData(\"CONTROL\") != " + cv + ") { o.RemoveMetaData(\"CONTROL\"); o.AddMetaData(\"CONTROL\", " + cv + "); } }\n")
+			}
+		}
 	}
 	if len(devs) == 0 {
 		return
