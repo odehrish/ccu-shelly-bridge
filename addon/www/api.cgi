@@ -24,7 +24,7 @@ if {[catch {
   close $s
 } err]} {
   puts -nonewline "Status: 503 Service Unavailable\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n"
-  puts -nonewline {{"error":"Der Dienst der CCU Shelly Bridge läuft nicht."}}
+  puts -nonewline {{"error":"Der Dienst der CCU Shelly Bridge l\u00e4uft nicht. Bitte die Zentrale einmal neu starten (Einstellungen \u2192 Systemsteuerung \u2192 Zentrale neu starten)."}}
   exit 0
 }
 
