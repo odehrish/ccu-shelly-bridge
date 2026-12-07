@@ -48,14 +48,14 @@ Die Adressen beginnen mit `SHY` (WLAN/Cloud) bzw. `SHB` (BLU), gefolgt von der M
 
 ## Installation
 
-1. Die Datei `ccu-shelly-bridge-1.0.0.tar.gz` unter [Releases](../../releases/latest) herunterladen (nicht entpacken).
-2. In der WebUI der Zentrale: **Einstellungen → Systemsteuerung → Zusatzsoftware**, Datei auswählen und **Installieren**. Die Zentrale startet danach neu.
+1. Die Datei `ccu-shelly-bridge-<version>.tar.gz` unter [Releases](../../releases/latest) herunterladen (nicht entpacken).
+2. In der WebUI der Zentrale: **Einstellungen → Systemsteuerung → Zusatzsoftware**, Datei auswählen und **Installieren**. Beim ersten Mal startet die Zentrale danach neu, damit sie die neue Schnittstelle lädt.
 3. Aufrufen: `http://<IP-der-Zentrale>/addons/shellybridge/` oder über **Zusatzsoftware → CCU Shelly Bridge → Einstellen**.
 4. Mit einem Administrator der Zentrale anmelden, unter **Hinzufügen** das Netzwerk durchsuchen oder eine IP-Adresse eintragen.
 
 Die neuen Geräte erscheinen nach wenigen Sekunden in der Zentrale unter **Einstellungen → Geräte** und können sofort Räumen und Gewerken zugeordnet und in Programmen verwendet werden.
 
-**Aktualisieren:** neue Version einfach über die alte installieren – Geräte und Einstellungen bleiben erhalten.
+**Aktualisieren:** neue Version einfach über die alte installieren – Geräte und Einstellungen bleiben erhalten, ein Neustart ist dann nicht nötig.
 **Entfernen:** Zusatzsoftware → CCU Shelly Bridge → Deinstallieren. Die Geräte in der Zentrale danach bei Bedarf unter Einstellungen → Geräte löschen.
 
 ### Shelly Cloud
