@@ -1,0 +1,4 @@
+Version 1.1.0
+  - Erste Version für die Homematic IP Home Control Unit
+  - Schalter, Licht (dimmbar), Rollladen, Energiemessung, Temperatur/Luftfeuchte, Helligkeit, Tür-/Fensterkontakt, Eingänge, Bewegung (BLU)
+  - Automatische Suche im Heimnetz, feste Adressen, Passwortschutz, Shelly Cloud
