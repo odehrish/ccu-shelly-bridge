@@ -65,6 +65,13 @@ type Config struct {
 	Scan    bool              `json:"scan"`              // Netzwerksuche zusaetzlich zu mDNS
 	Clients map[string]string `json:"clients,omitempty"` // angemeldete Logikschichten (URL -> Kennung)
 
+	// nur im HCU-Plugin genutzt
+	Hosts    []string `json:"hosts,omitempty"`    // feste Adressen zusaetzlich zur Suche
+	DevPass  string   `json:"devPass,omitempty"`  // Passwort geschuetzter Shellys
+	CloudIDs []string `json:"cloudIds,omitempty"` // Geraete-IDs fuer die Shelly Cloud
+	Included []string `json:"included,omitempty"` // von der HCU uebernommene Geraete
+	NoAuto   bool     `json:"noAuto,omitempty"`   // automatische Suche aus
+
 	path string
 	mu   sync.Mutex
 }

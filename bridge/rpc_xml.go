@@ -1,3 +1,5 @@
+//go:build !hcu
+
 package main
 
 import (
@@ -197,13 +199,6 @@ func writeXMLValue(b *strings.Builder, v any) {
 	b.WriteString("</value>")
 }
 
-type rpcFault struct {
-	Code int
-	Msg  string
-}
-
-func (f rpcFault) Error() string { return f.Msg }
-
 func xmlResponse(v any, err error) []byte {
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><methodResponse>`)
@@ -274,54 +269,6 @@ func xmlCall(url, method string, params ...any) (any, error) {
 		}
 	}
 	return nil, nil
-}
-
-// Hilfen fuer lose typisierte Werte
-func asString(v any) string {
-	switch x := v.(type) {
-	case string:
-		return x
-	case nil:
-		return ""
-	case float64:
-		return strconv.FormatFloat(x, 'f', -1, 64)
-	default:
-		return fmt.Sprint(x)
-	}
-}
-
-func asFloat(v any) float64 {
-	switch x := v.(type) {
-	case float64:
-		return x
-	case int:
-		return float64(x)
-	case int64:
-		return float64(x)
-	case bool:
-		if x {
-			return 1
-		}
-		return 0
-	case string:
-		f, _ := strconv.ParseFloat(strings.TrimSpace(x), 64)
-		return f
-	}
-	return 0
-}
-
-func asBool(v any) bool {
-	switch x := v.(type) {
-	case bool:
-		return x
-	case int:
-		return x != 0
-	case float64:
-		return x != 0
-	case string:
-		return x == "1" || strings.EqualFold(x, "true") || strings.EqualFold(x, "on")
-	}
-	return false
 }
 
 func toLatin1(s string) []byte {

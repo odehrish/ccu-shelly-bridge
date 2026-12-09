@@ -1,3 +1,5 @@
+//go:build !hcu
+
 package main
 
 import (

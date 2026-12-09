@@ -66,7 +66,7 @@ func (s *Discovery) Start() {
 			go check(h)
 		}
 		if s.b.cfg.Get().Scan {
-			for _, h := range subnetHosts() {
+			for _, h := range scanHosts() {
 				wg.Add(1)
 				go check(h)
 			}
@@ -91,6 +91,9 @@ func (s *Discovery) add(p *Probe) {
 	s.results[p.ID] = p
 	s.mu.Unlock()
 }
+
+// Adressen fuer den Netzwerk-Scan (die HCU-Variante ersetzt das durch das Netz der HCU)
+var scanHosts = subnetHosts
 
 // alle Adressen der eigenen IPv4-Netze (hoechstens /24 je Netz)
 func subnetHosts() []string {

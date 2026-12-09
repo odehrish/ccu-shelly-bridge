@@ -1,3 +1,5 @@
+//go:build !hcu
+
 package main
 
 import (
@@ -205,43 +207,3 @@ func (b *Bridge) ServeAPI(w http.ResponseWriter, r *http.Request) {
 }
 
 // Shelly per IP-Adresse hinzufuegen (Generation wird erkannt)
-func (b *Bridge) addLocal(host, user, pass string) (*Device, error) {
-	host = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(host, "http://"), "https://"), "/")
-	if host == "" {
-		return nil, errors.New("Bitte IP-Adresse angeben")
-	}
-	p, err := probe(host)
-	if err != nil {
-		return nil, fmt.Errorf("Unter %s antwortet kein Shelly (%v)", host, err)
-	}
-	if p.Auth && pass == "" {
-		return nil, errors.New("Dieser Shelly ist passwortgeschuetzt – bitte Passwort angeben")
-	}
-	d := &Device{ID: p.ID, Source: "local"}
-	if old := b.cfg.Find(p.ID); old != nil {
-		b.stopDevice(old.ID)
-		cp := *old
-		d = &cp
-	}
-	d.Host, d.User, d.Pass, d.Gen, d.Model = host, user, pass, p.Gen, p.Model
-	if p.Gen >= 2 && d.User == "" {
-		d.User = "admin"
-	}
-	if p.Name != "" {
-		d.Name = p.Name
-	}
-	if p.Gen >= 2 {
-		err = gen2Plan(d)
-	} else {
-		err = gen1Plan(d)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if len(d.Channels) == 0 {
-		return nil, errors.New("Das Geraet hat keine unterstuetzten Kanaele")
-	}
-	b.L(d.ID).setFW(p.FW)
-	b.AddDevice(d)
-	return d, nil
-}

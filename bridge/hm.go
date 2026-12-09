@@ -1,3 +1,5 @@
+//go:build !hcu
+
 package main
 
 import (
@@ -334,18 +336,6 @@ func (h *HM) findDesc(addr string) map[string]any {
 	return nil
 }
 
-func splitAddr(addr string) (string, int) {
-	i := strings.LastIndex(addr, ":")
-	if i < 0 {
-		return addr, -1
-	}
-	n, err := strconv.Atoi(addr[i+1:])
-	if err != nil {
-		return addr, -1
-	}
-	return addr[:i], n
-}
-
 func (h *HM) paramsFor(addr string) (*Device, int, []param) {
 	dev, idx := splitAddr(addr)
 	d := h.b.cfg.Find(dev)
@@ -523,4 +513,21 @@ func (h *HM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/xml; charset=utf-8")
 	w.Header().Set("Content-Length", strconv.Itoa(len(out)))
 	w.Write(out)
+}
+
+// nach einem Neustart der Bridge die bisherige Anmeldung der Zentrale weiter nutzen
+func (h *HM) Restore() {
+	b := h.b
+	b.cfg.mu.Lock()
+	saved := map[string]string{}
+	for u, id := range b.cfg.Clients {
+		saved[u] = id
+	}
+	b.cfg.mu.Unlock()
+	for u, id := range saved {
+		h.mu.Lock()
+		h.callbacks[u] = id
+		h.mu.Unlock()
+		go h.announceAll(u, id)
+	}
 }

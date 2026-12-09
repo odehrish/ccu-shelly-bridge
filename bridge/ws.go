@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -25,18 +26,41 @@ type wsConn struct {
 }
 
 func wsDial(host, path string, timeout time.Duration) (*wsConn, error) {
+	return wsDialEx(host, path, nil, nil, timeout)
+}
+
+// wsDialEx: mit eigenen Kopfzeilen und optional TLS (wss://)
+func wsDialEx(host, path string, hdr map[string]string, tlsCfg *tls.Config, timeout time.Duration) (*wsConn, error) {
 	if !strings.Contains(host, ":") {
-		host += ":80"
+		if tlsCfg != nil {
+			host += ":443"
+		} else {
+			host += ":80"
+		}
 	}
-	c, err := net.DialTimeout("tcp", host, timeout)
+	raw, err := net.DialTimeout("tcp", host, timeout)
 	if err != nil {
 		return nil, err
+	}
+	c := raw
+	if tlsCfg != nil {
+		tc := tls.Client(raw, tlsCfg)
+		tc.SetDeadline(time.Now().Add(timeout))
+		if err := tc.Handshake(); err != nil {
+			raw.Close()
+			return nil, err
+		}
+		c = tc
 	}
 	keyb := make([]byte, 16)
 	rand.Read(keyb)
 	key := base64.StdEncoding.EncodeToString(keyb)
 	req := "GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-		"Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n\r\n"
+		"Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n"
+	for k, v := range hdr {
+		req += k + ": " + v + "\r\n"
+	}
+	req += "\r\n"
 	c.SetDeadline(time.Now().Add(timeout))
 	if _, err := c.Write([]byte(req)); err != nil {
 		c.Close()
@@ -122,7 +146,7 @@ func (w *wsConn) ReadMessage(timeout time.Duration) ([]byte, error) {
 			}
 			n = binary.BigEndian.Uint64(b[:])
 		}
-		if n > 4<<20 {
+		if n > 16<<20 {
 			return nil, errors.New("WebSocket-Nachricht zu gross")
 		}
 		var mask [4]byte
