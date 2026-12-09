@@ -22,7 +22,6 @@ meta = {
         "en": "Integrates Shelly devices (Gen1, Plus, Pro, Gen3, Gen4, BLU) into the Homematic IP Home Control Unit. "
               "Shellys in your home network are found automatically and appear in the inbox of the Homematic IP app.",
     },
-    "settings": ["M_DNS_SUPPORT"],
     "image": image,
     "changelog": changelog,
     "logsEnabled": True,

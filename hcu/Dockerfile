@@ -1,5 +1,6 @@
 # Shelly-Plugin fuer die Homematic IP Home Control Unit (ARM64)
-FROM alpine:3.22
+# Basis-Image von eQ-3 (wie in der Connect-API-Dokumentation und bei anderen HCU-Plugins)
+FROM --platform=linux/arm64 ghcr.io/homematicip/alpine-node-simple:0.0.1
 
 WORKDIR /app
 COPY shelly-plugin /app/shelly-plugin

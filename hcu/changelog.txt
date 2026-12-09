@@ -1,3 +1,6 @@
+Version 1.1.1
+  - Installation auf der HCU: Basis-Image von eQ-3, ohne mDNS-Sonderoption (Suche im Netz der HCU)
+
 Version 1.1.0
   - Erste Version für die Homematic IP Home Control Unit
   - Schalter, Licht (dimmbar), Rollladen, Energiemessung, Temperatur/Luftfeuchte, Helligkeit, Tür-/Fensterkontakt, Eingänge, Bewegung (BLU)
