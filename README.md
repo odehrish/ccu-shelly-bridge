@@ -92,7 +92,7 @@ Für die HCU gibt es die Bridge als eigenes Plugin. Es nutzt die offizielle Conn
 
 | Einstellung | Bedeutung |
 |---|---|
-| Automatisch im Netzwerk suchen | mDNS und Suche im Netz der HCU, alle 15 Minuten und nach jeder Änderung |
+| Automatisch im Netzwerk suchen | Suche im Netz der HCU, alle 15 Minuten und nach jeder Änderung |
 | Weitere Shelly-Adressen | feste IP-Adressen, z. B. für Shellys in einem anderen Teilnetz |
 | Passwort geschützter Shellys | für Shellys mit Passwortschutz (Benutzer `admin`) |
 | Abfrageintervall Gen1-Geräte | Gen2 und neuer melden Änderungen sofort, Gen1 wird abgefragt |

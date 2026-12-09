@@ -11,6 +11,6 @@ mkdir -p "$B"
 cp hcu/Dockerfile "$B/Dockerfile"
 
 META=$(python3 hcu/metadata.py "$VERSION")
-docker build --platform linux/arm64 --provenance=false --sbom=false --label "de.eq3.hmip.plugin.metadata=$META" -t "$IMAGE" "$B"
+docker build --platform linux/arm64 --label "de.eq3.hmip.plugin.metadata=$META" -t "$IMAGE" "$B"
 docker save "$IMAGE" | gzip -9 > "hcu-shelly-plugin-$VERSION.tar.gz"
 ls -la "hcu-shelly-plugin-$VERSION.tar.gz"
