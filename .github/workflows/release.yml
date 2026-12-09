@@ -34,8 +34,11 @@ jobs:
       - name: Add-on-Paket bauen
         run: sh build-addon.sh
 
-      - name: Paket an das Release haengen
+      - name: HCU-Plugin bauen (Container-Image fuer ARM64)
+        run: sh build-hcu.sh
+
+      - name: Pakete an das Release haengen
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        run: gh release upload "$TAG" ccu-shelly-bridge-*.tar.gz --clobber
+        run: gh release upload "$TAG" ccu-shelly-bridge-*.tar.gz hcu-shelly-plugin-*.tar.gz --clobber
