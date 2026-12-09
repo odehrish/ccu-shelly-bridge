@@ -2,6 +2,11 @@
 
 **Shelly-Geräte als echte Geräte in deiner HomeMatic-Zentrale.** Die Bridge findet deine Shellys im Heimnetz, bindet sie per IP-Adresse oder über die Shelly Cloud ein und meldet sie der Zentrale wie Homematic-Geräte. Damit stehen sie überall zur Verfügung: in Programmen, Räumen, Gewerken, Favoriten, Skripten und in jeder Oberfläche, die mit der Zentrale spricht. Läuft als Add-on direkt auf der CCU3 und auf OpenCCU.
 
+> **Zwei Pakete – je nach Zentrale:**
+> `ccu-shelly-bridge-<version>.tar.gz` ist für die **CCU3 / OpenCCU** (Einstellungen → Systemsteuerung → Zusatzsoftware).
+> `hcu-shelly-plugin-<version>.tar.gz` ist für die **Homematic IP Home Control Unit (HCU)** – siehe [Homematic IP HCU](#homematic-ip-home-control-unit-hcu).
+> Die Pakete lassen sich nicht gegeneinander tauschen: Die HCU meldet beim CCU-Paket „Plugin nicht valide“.
+
 <p>
   <img src="docs/geraete.png" width="190" alt="Geräteliste">
   <img src="docs/geraet.png" width="190" alt="Gerät mit Kanälen">
@@ -46,7 +51,7 @@ So erscheinen die Kanäle in der Zentrale:
 
 Die Adressen beginnen mit `SHY` (WLAN/Cloud) bzw. `SHB` (BLU), gefolgt von der MAC-Adresse – zum Beispiel `Shelly.SHYA8032AB12345:1.STATE` in Skripten.
 
-## Installation
+## Installation (CCU3 / OpenCCU)
 
 1. Die Datei `ccu-shelly-bridge-<version>.tar.gz` unter [Releases](../../releases/latest) herunterladen (nicht entpacken).
 2. In der WebUI der Zentrale: **Einstellungen → Systemsteuerung → Zusatzsoftware**, Datei auswählen und **Installieren**. Beim ersten Mal startet die Zentrale danach neu, damit sie die neue Schnittstelle lädt.
@@ -70,9 +75,52 @@ BLU-Sensoren zuerst in der Shelly-App einem Plus-, Pro- oder Gen3/Gen4-Gerät al
 
 H&T, Door/Window und Flood schlafen die meiste Zeit. Den Sensor einmal hinzufügen, während er wach ist (Taste drücken), und in seiner Weboberfläche unter *Actions* bzw. *Sensors report URL* die Adresse eintragen, die die Bridge unter **Einstellungen** anzeigt. Dann kommen neue Messwerte sofort an.
 
+## Homematic IP Home Control Unit (HCU)
+
+Für die HCU gibt es die Bridge als eigenes Plugin. Es nutzt die offizielle Connect API von eQ-3, läuft direkt auf der HCU und meldet jeden Shelly-Kanal als eigenes Gerät. Die Geräte erscheinen im Posteingang der Homematic IP App und lassen sich dort Räumen zuordnen und in Automationen verwenden.
+
+### Installation
+
+1. In HCUweb (`https://hcu1-XXXX.local`, XXXX = letzte vier Stellen der SGTIN auf der Unterseite) den **Entwicklermodus** aktivieren. Eigene Plugins lassen sich nur in diesem Modus installieren; eQ-3 bietet für HCUs im Entwicklermodus keinen technischen Support.
+2. Die Datei `hcu-shelly-plugin-<version>.tar.gz` unter [Releases](../../releases/latest) herunterladen – **nicht entpacken**. Safari auf dem Mac entpackt `.tar.gz` gern automatisch zu `.tar`; dann mit Chrome oder Firefox laden.
+3. In HCUweb auf der **Plugin-Seite** die Datei hochladen. Die Installation startet automatisch.
+4. Das Plugin sucht die Shellys im Heimnetz selbst. Nach einigen Minuten erscheinen sie im **Posteingang der Homematic IP App**.
+
+**Aktualisieren:** neue Version genauso hochladen; Einstellungen und Geräte bleiben erhalten.
+
+### Einstellungen (HCUweb → Plugin → Konfiguration)
+
+| Einstellung | Bedeutung |
+|---|---|
+| Automatisch im Netzwerk suchen | mDNS und Suche im Netz der HCU, alle 15 Minuten und nach jeder Änderung |
+| Weitere Shelly-Adressen | feste IP-Adressen, z. B. für Shellys in einem anderen Teilnetz |
+| Passwort geschützter Shellys | für Shellys mit Passwortschutz (Benutzer `admin`) |
+| Abfrageintervall Gen1-Geräte | Gen2 und neuer melden Änderungen sofort, Gen1 wird abgefragt |
+| Shelly Cloud | Server, Autorisierungsschlüssel und Geräte-IDs – nur nötig für Shellys außerhalb des Heimnetzes |
+
+Gen1-Sensoren mit Batterie (H&T, Door/Window) melden neue Werte sofort, wenn in ihrer Weboberfläche unter *Actions* die Aktions-URL eingetragen ist, die das Plugin unter **Status** anzeigt (Port 8588 der HCU).
+
+### So erscheinen die Shellys in der HCU
+
+| Shelly-Kanal | Gerät in der HCU |
+|---|---|
+| Relais / Schalter (Plus 1, Pro 4PM, Plug …) | Schalter, auch mit Ausschaltverzögerung |
+| Leistungsmessung (PM, EM, 3EM, Plug) | Energiezähler mit Leistung und Zählerstand |
+| Rollladen (Plus 2PM, 2.5 im Rollladenmodus) | Rollladen mit Behanghöhe und Fahrtrichtung |
+| Dimmer, RGBW, Duo, Bulb | Licht mit Helligkeit |
+| Temperatur und Luftfeuchte (H&T, Plus AddOn, BLU H&T) | Klimasensor |
+| Helligkeit (Door/Window, BLU) | Klimasensor mit Helligkeit |
+| Tür-/Fensterkontakt (Door/Window, BLU Door/Window) | Kontakt |
+| Eingang im Schaltermodus | Kontakt |
+| BLU Motion | Bewegungsmelder |
+
+Wartungsdaten (nicht erreichbar, Batterie schwach) werden bei allen Geräten mitgeliefert.
+
+**Noch nicht möglich:** Tastendrücke (Eingänge im Tastermodus, BLU Button), weil die Connect API dafür noch keine Ereignisse kennt, sowie Farbe und Farbtemperatur.
+
 ## Voraussetzungen
 
-- HomeMatic CCU3 oder OpenCCU (Raspberry Pi, x86/VM) mit Firmware 3.x
+- HomeMatic CCU3 oder OpenCCU (Raspberry Pi, x86/VM) mit Firmware 3.x – oder eine Homematic IP Home Control Unit mit Firmware 1.4.7 oder neuer
 - Shellys im selben Netz wie die Zentrale – oder über die Shelly Cloud
 - Für die Oberfläche ein aktueller Browser (Safari, Chrome, Firefox, Edge)
 
@@ -80,11 +128,14 @@ H&T, Door/Window und Flood schlafen die meiste Zeit. Den Sensor einmal hinzufüg
 
 Die Bridge ist ein kleines Programm in Go ohne Abhängigkeiten. Sie meldet sich bei der Logikschicht der Zentrale als eigene Schnittstelle (`Shelly`, XML-RPC auf `127.0.0.1:2052`) an – so wie die Funk-Schnittstellen von Homematic und Homematic IP. Mit den Shellys spricht sie direkt: Gen2+ über JSON-RPC und WebSocket, Gen1 über HTTP, die Cloud über die Shelly Cloud Control API. Die Oberfläche (React, TypeScript, Vite) nutzt die Anmeldung der Zentrale; nur Administratoren können Geräte verwalten. Alle Dienste lauschen ausschließlich lokal auf der Zentrale.
 
+Das HCU-Plugin nutzt denselben Shelly-Teil und spricht statt mit der Logikschicht über die Connect API (WebSocket) mit der HCU. Es läuft als Container (Alpine Linux, ARM64) auf der HCU.
+
 ```
 addon/        update_script, rc.d-Skript und CGI für die Zentrale
-bridge/       Dienst (Go)
+bridge/       Dienst (Go); hcu*.go nur im HCU-Plugin (Build-Tag hcu)
+hcu/          Dockerfile, Metadaten und Symbol des HCU-Plugins
 ui/           Oberfläche (React)
-tools/        Shelly-Simulator für Tests ohne echte Geräte
+tools/        Shelly- und HCU-Simulator für Tests ohne echte Geräte
 ```
 
 ## Selbst bauen
@@ -98,11 +149,15 @@ sh build-addon.sh         # erzeugt ccu-shelly-bridge-<version>.tar.gz
 
 Das Paket enthält das Programm für ARM (CCU3, Raspberry Pi 32 Bit), ARM64 (Raspberry Pi 64 Bit) und x86-64; bei der Installation wird das passende ausgewählt.
 
+Das HCU-Plugin baut `sh build-hcu.sh` (benötigt zusätzlich Docker) zu `hcu-shelly-plugin-<version>.tar.gz`.
+
 Zum Testen ohne echte Geräte simuliert `tools/shellysim` mehrere Shellys (Gen2 mit WebSocket und BLU, Gen1, Cloud-API und mDNS):
 
 ```sh
 cd tools/shellysim && go run .
 ```
+
+`tools/hcusim` spielt die Connect-API-Seite der HCU und prüft das Plugin Schritt für Schritt (Suche, Übernahme, Status, Steuern, Einstellungen).
 
 ## Lizenz
 
@@ -112,4 +167,4 @@ Shelly ist eine Marke der Shelly Group. HomeMatic und Homematic IP sind Marken d
 
 ---
 
-**English:** CCU Shelly Bridge integrates Shelly devices (Plus, Pro, Gen3, Gen4, Gen1, BLU and Shelly Cloud) into HomeMatic CCU3 and OpenCCU as native CCU devices, usable in programs, rooms and every CCU interface. It discovers devices via mDNS, adds them by IP address or via the Shelly Cloud Control API, and ships with its own mobile web interface. Download the `.tar.gz` from Releases, install it under *Settings → Control panel → Additional software*, then open `http://<ccu>/addons/shellybridge/`.
+**English:** CCU Shelly Bridge integrates Shelly devices (Plus, Pro, Gen3, Gen4, Gen1, BLU and Shelly Cloud) into HomeMatic CCU3 and OpenCCU as native CCU devices, usable in programs, rooms and every CCU interface. It discovers devices via mDNS, adds them by IP address or via the Shelly Cloud Control API, and ships with its own mobile web interface. Download the `.tar.gz` from Releases, install it under *Settings → Control panel → Additional software*, then open `http://<ccu>/addons/shellybridge/`. For the Homematic IP Home Control Unit (HCU) use `hcu-shelly-plugin-<version>.tar.gz` instead: enable developer mode in HCUweb and upload the file on the plugin page; Shellys are found automatically and appear in the inbox of the Homematic IP app.
