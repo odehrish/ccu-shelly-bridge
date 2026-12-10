@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-var version = "1.1.1"
+var version = "1.1.2"
 
 const pwKeep = "********" // Platzhalter: gespeichertes Passwort bleibt unveraendert
 
@@ -242,29 +242,29 @@ func (h *HM) configTemplate() map[string]any {
 	if ip == "" {
 		ip = "<IP der HCU>"
 	}
-	return map[string]any{
-		"groups": map[string]any{
-			"search": map[string]any{"friendlyName": "Shellys im Heimnetz", "description": "Shellys werden automatisch gefunden. Neue Geräte erscheinen im Posteingang der Homematic IP App.", "order": 1},
-			"cloud":  map[string]any{"friendlyName": "Shelly Cloud (optional)", "description": "Für Shellys, die nicht im selben Netz wie die HCU sind.", "order": 2},
-			"info":   map[string]any{"friendlyName": "Status", "order": 3},
-		},
-		"properties": map[string]any{
-			"autoSearch": prop("BOOLEAN", "Automatisch im Netzwerk suchen", "search", 1, "currentValue", strconv.FormatBool(!s.noAuto), "defaultValue", "true"),
-			"hosts": prop("STRING", "Weitere Shelly-Adressen", "search", 2, "currentValue", strings.Join(s.hosts, ", "),
-				"description", "IP-Adressen, durch Komma getrennt – z. B. für Shellys in einem anderen Teilnetz.", "maximumLength", 2000),
-			"devicePassword": prop("PASSWORD", "Passwort geschützter Shellys", "search", 3, "currentValue", keep(s.pass),
-				"description", "Für Shellys mit aktiviertem Passwortschutz (Benutzer admin)."),
-			"pollSec": prop("INTEGER", "Abfrageintervall Gen1-Geräte (Sekunden)", "search", 4, "currentValue", strconv.Itoa(set.PollSec),
-				"defaultValue", "5", "minimum", 2, "maximum", 60),
-			"cloudServer": prop("STRING", "Cloud-Server", "cloud", 1, "currentValue", set.Cloud.Server,
-				"description", "Shelly-App: Benutzereinstellungen → Autorisierungs-Cloud-Schlüssel (z. B. shelly-123-eu.shelly.cloud)."),
-			"cloudKey":  prop("PASSWORD", "Autorisierungsschlüssel", "cloud", 2, "currentValue", keep(set.Cloud.Key)),
-			"cloudIds":  prop("STRING", "Geräte-IDs", "cloud", 3, "currentValue", strings.Join(s.cloudIDs, ", "), "description", "Shelly-App: Gerät → Einstellungen → Geräteinformationen → Geräte-ID; durch Komma getrennt.", "maximumLength", 2000),
-			"status":    prop("READONLY", "Gefundene Shellys", "info", 1, "currentValue", b.summary()),
-			"reportUrl": prop("READONLY", "Aktions-URL für Gen1-Sensoren", "info", 2, "currentValue", fmt.Sprintf("http://%s:8588/report?id=<MAC>&temp=$temperature&hum=$humidity", ip)),
-			"version":   prop("READONLY", "Version", "info", 3, "currentValue", version),
-		},
+	groups := map[string]any{
+		"search": map[string]any{"friendlyName": "Shellys im Heimnetz", "description": "Shellys werden automatisch gefunden. Neue Geräte erscheinen im Posteingang der Homematic IP App.", "order": 1},
+		"cloud":  map[string]any{"friendlyName": "Shelly Cloud (optional)", "description": "Für Shellys, die nicht im selben Netz wie die HCU sind.", "order": 2},
+		"info":   map[string]any{"friendlyName": "Status", "order": 100},
 	}
+	props := map[string]any{
+		"autoSearch": prop("BOOLEAN", "Automatisch im Netzwerk suchen", "search", 1, "currentValue", strconv.FormatBool(!s.noAuto), "defaultValue", "true"),
+		"hosts": prop("STRING", "Weitere Shelly-Adressen", "search", 2, "currentValue", strings.Join(s.hosts, ", "),
+			"description", "IP-Adressen, durch Komma getrennt – z. B. für Shellys in einem anderen Teilnetz.", "maximumLength", 2000),
+		"devicePassword": prop("PASSWORD", "Passwort geschützter Shellys", "search", 3, "currentValue", keep(s.pass),
+			"description", "Für Shellys mit aktiviertem Passwortschutz (Benutzer admin)."),
+		"pollSec": prop("INTEGER", "Abfrageintervall Gen1-Geräte (Sekunden)", "search", 4, "currentValue", strconv.Itoa(set.PollSec),
+			"defaultValue", "5", "minimum", 2, "maximum", 60),
+		"cloudServer": prop("STRING", "Cloud-Server", "cloud", 1, "currentValue", set.Cloud.Server,
+			"description", "Shelly-App: Benutzereinstellungen → Autorisierungs-Cloud-Schlüssel (z. B. shelly-123-eu.shelly.cloud)."),
+		"cloudKey":  prop("PASSWORD", "Autorisierungsschlüssel", "cloud", 2, "currentValue", keep(set.Cloud.Key)),
+		"cloudIds":  prop("STRING", "Geräte-IDs", "cloud", 3, "currentValue", strings.Join(s.cloudIDs, ", "), "description", "Shelly-App: Gerät → Einstellungen → Geräteinformationen → Geräte-ID; durch Komma getrennt.", "maximumLength", 2000),
+		"status":    prop("READONLY", "Gefundene Shellys", "info", 1, "currentValue", b.summary()),
+		"reportUrl": prop("READONLY", "Aktions-URL für Gen1-Sensoren", "info", 2, "currentValue", fmt.Sprintf("http://%s:8588/report?id=<MAC>&temp=$temperature&hum=$humidity", ip)),
+		"version":   prop("READONLY", "Version", "info", 3, "currentValue", version),
+	}
+	h.addButtonConfig(groups, props)
+	return map[string]any{"groups": groups, "properties": props}
 }
 
 func splitList(v string) []string {
@@ -307,6 +307,7 @@ func (h *HM) configUpdate(p map[string]any) (string, string) {
 			s.Cloud.Key = strings.TrimSpace(asString(v))
 		}
 	})
+	btnErr := h.applyButtonConfig(p)
 	// bereits bekannte, geschuetzte Shellys mit dem neuen Passwort neu verbinden
 	for _, d := range b.cfg.List() {
 		if d.Source == "local" && d.Pass != newPass && d.User != "" {
@@ -331,5 +332,8 @@ func (h *HM) configUpdate(p map[string]any) (string, string) {
 		}
 	}
 	b.autoSearch()
+	if btnErr != "" {
+		return "FAILED", btnErr
+	}
 	return "APPLIED", "Gespeichert. Neue Shellys erscheinen in wenigen Minuten im Posteingang der Homematic IP App."
 }

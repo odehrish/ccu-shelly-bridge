@@ -32,6 +32,7 @@ type hcuDev struct {
 	FW    string
 	Dev   *Device
 	Ch    ChanMap
+	Kind  string // Hilfsgeraet eines Tasters: short, double, long
 }
 
 type HM struct {
@@ -49,11 +50,17 @@ type HM struct {
 	hcuIP   string
 	readyAt time.Time
 	kick    chan struct{}
+
+	pulse   map[string]time.Time           // Hilfsgeraete der Taster: ausgeloest bis
+	pending map[string]chan map[string]any // offene Anfragen an das Homematic-IP-System
+	opts    map[string]BtnAction           // zuletzt angebotene Aktionen (Text -> Anfrage)
+	optErr  string
 }
 
 func newHM(b *Bridge) *HM {
 	h := &HM{b: b, values: map[string]map[string]any{}, included: map[string]bool{}, dirty: map[string]bool{},
-		lastLevel: map[string]float64{}, kick: make(chan struct{}, 1)}
+		lastLevel: map[string]float64{}, kick: make(chan struct{}, 1), pulse: map[string]time.Time{},
+		pending: map[string]chan map[string]any{}, opts: map[string]BtnAction{}}
 	b.cfg.mu.Lock()
 	for _, id := range b.cfg.Included {
 		h.included[id] = true
@@ -66,7 +73,7 @@ func newHM(b *Bridge) *HM {
 
 func (h *HM) Set(addr, key string, v any, force bool) {
 	if key == "PRESS_SHORT" || key == "PRESS_LONG" {
-		return // Tastendruecke kennt die Connect API 1.0.1 noch nicht
+		return // Tastendruecke kommen ueber Press()
 	}
 	h.mu.Lock()
 	m := h.values[addr]
@@ -91,6 +98,12 @@ func (h *HM) Set(addr, key string, v any, force bool) {
 	h.mu.Lock()
 	for _, c := range d.Channels {
 		if idx == 0 || c.Index == idx {
+			if c.Role == "button" {
+				for _, k := range btnKinds {
+					h.dirty[helperID(d, c, k.key)] = true
+				}
+				continue
+			}
 			h.dirty[hcuID(d, c)] = true
 		}
 	}
@@ -137,13 +150,16 @@ func (h *HM) devices() []hcuDev {
 		for _, c := range d.Channels {
 			roles[c.Role]++
 		}
-		suffix := map[string]string{"input": " Eingang", "lux": " Helligkeit", "power": " Verbrauch", "climate": " Klima", "motion": " Bewegung"}
+		suffix := map[string]string{"input": " Eingang", "lux": " Helligkeit", "power": " Verbrauch", "climate": " Klima", "motion": " Bewegung", "button": " Taster"}
 		if roles["switch"]+roles["cover"]+roles["light"] == 0 {
-			suffix["climate"], suffix["contact"], suffix["motion"] = "", "", ""
+			suffix["climate"], suffix["contact"], suffix["motion"], suffix["button"] = "", "", "", ""
+		}
+		if strings.Contains(strings.ToLower(name), "taster") {
+			suffix["button"] = ""
 		}
 		for _, c := range d.Channels {
 			t := roleType[c.Role]
-			if t == "" {
+			if t == "" && c.Role != "button" {
 				continue
 			}
 			cn := c.Label
@@ -162,6 +178,13 @@ func (h *HM) devices() []hcuDev {
 			model := d.Model
 			if d.Source == "blu" {
 				model = "BLU " + strings.TrimPrefix(model, "SBBT-")
+			}
+			if c.Role == "button" {
+				// Taster: je Druckart ein Hilfsgeraet, das bei jedem Druck kurz ausloest (fuer Automationen)
+				for _, k := range btnKinds {
+					out = append(out, hcuDev{ID: helperID(d, c, k.key), Type: "CONTACT_SENSOR", Name: cn + " " + k.label, Model: model, FW: h.b.firmware(d), Dev: d, Ch: c, Kind: k.key})
+				}
+				continue
 			}
 			out = append(out, hcuDev{ID: hcuID(d, c), Type: t, Name: cn, Model: model, FW: h.b.firmware(d), Dev: d, Ch: c})
 		}
@@ -265,6 +288,11 @@ func (h *HM) features(x hcuDev, discover bool) []map[string]any {
 		fs = append(fs, feat("contactSensorState", "triggered", asBool(ch["STATE"])))
 	case "motion":
 		fs = append(fs, feat("presenceDetected", "presenceDetected", asBool(ch["MOTION"])))
+	case "button":
+		h.mu.Lock()
+		on := time.Now().Before(h.pulse[x.ID])
+		h.mu.Unlock()
+		fs = append(fs, feat("contactSensorState", "triggered", on))
 	}
 	// Ausschaltverzoegerung nur bei der Suche als unterstuetzt melden (wie das Hue-Beispiel von eQ-3)
 	if discover && (x.Ch.Role == "switch" || x.Ch.Role == "light") {
@@ -514,8 +542,11 @@ func (h *HM) handle(id, typ string, body map[string]any) {
 				h.b.autoSearch()
 			}
 		}
+	case "HMIP_SYSTEM_RESPONSE":
+		h.deliver(id, body)
 	case "ERROR_RESPONSE":
 		log.Printf("HCU meldet Fehler: %s / %v", asString(m(body["error"])["message"]), body["originalMessage"])
+		h.deliver(id, map[string]any{"code": -1, "error": body["error"]})
 	}
 }
 

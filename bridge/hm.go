@@ -220,6 +220,9 @@ func (h *HM) Set(addr, key string, v any, force bool) {
 	}
 }
 
+// Art des Tastendrucks (kurz, doppelt, lang) – die CCU nutzt PRESS_SHORT/PRESS_LONG aus Set()
+func (h *HM) Press(addr, kind string) {}
+
 func (h *HM) Get(addr, key string) (any, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -184,6 +184,22 @@ func gen2Plan(d *Device) error {
 	return nil
 }
 
+var errReplan = errors.New("Konfiguration geaendert")
+
+// hat sich durch eine Konfigurationsaenderung der Kanalplan geaendert (z. B. Eingang Schalter -> Taster)?
+func (b *Bridge) gen2PlanChanged(d *Device) bool {
+	st, err := gen2Call(d, "Shelly.GetStatus", nil)
+	if err != nil {
+		return false
+	}
+	cfg, err := gen2Call(d, "Shelly.GetConfig", nil)
+	if err != nil {
+		return false
+	}
+	plan, bat := planGen2(st, cfg)
+	return !channelsEqual(mergeChannels(d.Channels, plan), d.Channels) || bat != d.Battery
+}
+
 // Verbindung halten: WebSocket mit Benachrichtigungen, sonst Abfrage
 func (b *Bridge) runGen2(d *Device, stop chan struct{}) {
 	backoff := 3 * time.Second
@@ -197,6 +213,13 @@ func (b *Bridge) runGen2(d *Device, stop chan struct{}) {
 			d = cur
 		}
 		err := b.gen2Session(d, stop)
+		if errors.Is(err, errReplan) {
+			// Eingang/Ausgang am Shelly umgestellt: mit neuem Kanalplan sofort neu verbinden
+			log.Printf("%s: Konfiguration geaendert – Kanaele werden neu eingelesen", d.Name)
+			backoff = 3 * time.Second
+			time.Sleep(500 * time.Millisecond)
+			continue
+		}
 		if err != nil {
 			b.setOnline(d, false, err.Error())
 		}
@@ -309,6 +332,9 @@ func (b *Bridge) gen2Session(d *Device, stop chan struct{}) error {
 			b.applyBluAll(d)
 		case "NotifyEvent":
 			for _, e := range arr(m(f["params"])["events"]) {
+				if asString(m(e)["event"]) == "config_changed" && b.gen2PlanChanged(d) {
+					return errReplan
+				}
 				b.gen2Event(d, m(e))
 			}
 		default:
@@ -536,7 +562,7 @@ func (b *Bridge) applyBlu(d *Device) {
 	}
 }
 
-func (b *Bridge) bluEvent(gw *Device, comp, key string, ev map[string]any) {
+func (b *Bridge) bluEvent(gw *Device, comp, key, kind string, ev map[string]any) {
 	t, id := splitComp(comp)
 	for _, c := range b.cfg.List() {
 		if c.Source != "blu" || c.Gateway != gw.ID {
@@ -549,6 +575,7 @@ func (b *Bridge) bluEvent(gw *Device, comp, key string, ev map[string]any) {
 			ids := bluIDs(ch.Comp)
 			if (t == "bthomesensor" && ids["button"] == fmt.Sprint(id)) || (t == "bthomedevice" && c.BluID == id) {
 				b.hm.Set(fmt.Sprintf("%s:%d", c.Address(), ch.Index), key, true, true)
+				b.hm.Press(fmt.Sprintf("%s:%d", c.Address(), ch.Index), kind)
 				if t == "bthomedevice" {
 					return
 				}

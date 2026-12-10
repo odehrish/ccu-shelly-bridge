@@ -58,6 +58,13 @@ type Cloud struct {
 	Key    string `json:"key"`
 }
 
+// Aktion fuer einen Tastendruck (HCU-Plugin): Anfrage an das Homematic-IP-System
+type BtnAction struct {
+	Label string         `json:"label"`
+	Path  string         `json:"path"`
+	Body  map[string]any `json:"body"`
+}
+
 type Config struct {
 	Devices []*Device         `json:"devices"`
 	Cloud   Cloud             `json:"cloud"`
@@ -66,11 +73,12 @@ type Config struct {
 	Clients map[string]string `json:"clients,omitempty"` // angemeldete Logikschichten (URL -> Kennung)
 
 	// nur im HCU-Plugin genutzt
-	Hosts    []string `json:"hosts,omitempty"`    // feste Adressen zusaetzlich zur Suche
-	DevPass  string   `json:"devPass,omitempty"`  // Passwort geschuetzter Shellys
-	CloudIDs []string `json:"cloudIds,omitempty"` // Geraete-IDs fuer die Shelly Cloud
-	Included []string `json:"included,omitempty"` // von der HCU uebernommene Geraete
-	NoAuto   bool     `json:"noAuto,omitempty"`   // automatische Suche aus
+	Hosts    []string             `json:"hosts,omitempty"`    // feste Adressen zusaetzlich zur Suche
+	DevPass  string               `json:"devPass,omitempty"`  // Passwort geschuetzter Shellys
+	CloudIDs []string             `json:"cloudIds,omitempty"` // Geraete-IDs fuer die Shelly Cloud
+	Included []string             `json:"included,omitempty"` // von der HCU uebernommene Geraete
+	NoAuto   bool                 `json:"noAuto,omitempty"`   // automatische Suche aus
+	Actions  map[string]BtnAction `json:"actions,omitempty"`  // Tastendruck -> Aktion im Homematic-IP-System
 
 	path string
 	mu   sync.Mutex

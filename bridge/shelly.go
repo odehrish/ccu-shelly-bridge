@@ -598,6 +598,7 @@ func (b *Bridge) applyGen1(d *Device, status map[string]any) {
 					key = "PRESS_LONG"
 				}
 				h.Set(a, key, true, true)
+				h.Press(a, gen1Kind(asString(x["event"])))
 			}
 		case "climate":
 			parts := strings.Split(c.Comp, ",")
@@ -641,24 +642,42 @@ func (b *Bridge) applyGen1(d *Device, status map[string]any) {
 func (b *Bridge) gen2Event(d *Device, ev map[string]any) {
 	comp := asString(ev["component"])
 	name := asString(ev["event"])
-	key := ""
+	key, kind := "", ""
 	switch name {
-	case "single_push", "double_push", "triple_push", "short_push":
-		key = "PRESS_SHORT"
+	case "single_push", "short_push":
+		key, kind = "PRESS_SHORT", "short"
+	case "double_push":
+		key, kind = "PRESS_SHORT", "double"
+	case "triple_push":
+		key, kind = "PRESS_SHORT", "triple"
 	case "long_push", "long_press":
-		key = "PRESS_LONG"
+		key, kind = "PRESS_LONG", "long"
 	default:
 		return
 	}
 	if strings.HasPrefix(comp, "bthome") {
-		b.bluEvent(d, comp, key, ev)
+		b.bluEvent(d, comp, key, kind, ev)
 		return
 	}
 	for _, c := range d.Channels {
 		if c.Role == "button" && c.Comp == comp {
 			b.hm.Set(b.chAddr(d, c), key, true, true)
+			b.hm.Press(b.chAddr(d, c), kind)
 		}
 	}
+}
+
+// Art des Tastendrucks bei Gen1 (S, SS, SSS, L, SL, LS)
+func gen1Kind(ev string) string {
+	switch {
+	case strings.Contains(ev, "L"):
+		return "long"
+	case ev == "SS":
+		return "double"
+	case ev == "SSS":
+		return "triple"
+	}
+	return "short"
 }
 
 // ---------------------------------------------------------------- Steuern aus der Zentrale
