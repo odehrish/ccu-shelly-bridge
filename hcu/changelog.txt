@@ -1,3 +1,7 @@
+Version 1.1.2
+  - Taster (z. B. Shelly 1 Gen4 im Tastermodus, Gen1-Taster, BLU Button): direkte Aktionen je Druckart (kurz, doppelt, lang) und Hilfsgeräte für Automationen
+  - Umstellung von Eingängen am Shelly wird sofort übernommen
+
 Version 1.1.1
   - Installation auf der HCU: Basis-Image von eQ-3, ohne mDNS-Sonderoption (Suche im Netz der HCU)
 
