@@ -161,11 +161,51 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		if m.PluginID != pluginID || m.ID == "" {
 			fail("Umschlag unvollstaendig: %s", p)
 		}
+		if m.Type == "HMIP_SYSTEM_REQUEST" {
+			path := fmt.Sprint(m.Body["path"])
+			if path == "/hmip/home/getSystemState" {
+				c.send(map[string]any{"id": m.ID, "pluginId": pluginID, "type": "HMIP_SYSTEM_RESPONSE", "body": map[string]any{"code": 200, "body": systemState()}})
+				continue
+			}
+			c.send(map[string]any{"id": m.ID, "pluginId": pluginID, "type": "HMIP_SYSTEM_RESPONSE", "body": map[string]any{"code": 200}})
+		}
 		if m.Type == "SYSTEM_INFO_REQUEST" {
 			c.send(map[string]any{"id": m.ID, "pluginId": pluginID, "type": "SYSTEM_INFO_RESPONSE", "body": map[string]any{"success": true, "ipAddress": *hcuIP, "isOnlineMode": true}})
 			continue
 		}
 		inbox <- m
+	}
+}
+
+// Homematic-IP-System der simulierten HCU (Ausschnitt wie /hmip/home/getSystemState)
+func systemState() map[string]any {
+	ch := func(idx int, typ, label string, kv ...any) map[string]any {
+		c := map[string]any{"index": idx, "functionalChannelType": typ, "label": label, "groupIndex": idx, "groups": []any{}}
+		for i := 0; i+1 < len(kv); i += 2 {
+			c[kv[i].(string)] = kv[i+1]
+		}
+		return c
+	}
+	dev := func(id, typ, model, label string, chans ...map[string]any) map[string]any {
+		fc := map[string]any{"0": ch(0, "DEVICE_BASE", "")}
+		for _, c := range chans {
+			fc[fmt.Sprint(c["index"])] = c
+		}
+		return map[string]any{"id": id, "type": typ, "modelType": model, "label": label, "functionalChannels": fc, "firmwareVersion": "1.0"}
+	}
+	return map[string]any{
+		"devices": map[string]any{
+			"3014F711A0000000000000A1": dev("3014F711A0000000000000A1", "PLUGABLE_SWITCH", "HmIP-PS", "Stehleuchte", ch(1, "SWITCH_CHANNEL", "", "on", false)),
+			"3014F711A0000000000000B2": dev("3014F711A0000000000000B2", "BRAND_SHUTTER", "HmIP-BROLL", "Rollladen Bad", ch(1, "SHUTTER_CHANNEL", "", "shutterLevel", 0.0)),
+			"3014F711A0000000000000C3": dev("3014F711A0000000000000C3", "BRAND_SWITCH_2", "HmIP-BS2", "Doppelschalter", ch(1, "SWITCH_CHANNEL", "Spiegel", "on", false), ch(2, "SWITCH_CHANNEL", "", "on", true)),
+			"3014F711A0000000000000D4": dev("3014F711A0000000000000D4", "SHUTTER_CONTACT", "HmIP-SWDO", "Haustür", ch(1, "SHUTTER_CONTACT_CHANNEL", "", "windowState", "CLOSED")),
+		},
+		"groups": map[string]any{
+			"g-room-1": map[string]any{"id": "g-room-1", "label": "Wohnzimmer", "type": "META", "channels": []any{map[string]any{"deviceId": "3014F711A0000000000000A1", "channelIndex": 1}}},
+			"g-sw-1":   map[string]any{"id": "g-sw-1", "label": "Alle Lichter", "type": "SWITCHING", "channels": []any{}},
+			"g-zone":   map[string]any{"id": "g-zone", "label": "INTERNAL", "type": "SECURITY_ZONE", "channels": []any{}},
+		},
+		"clients": map[string]any{}, "home": map[string]any{"id": "home-1"},
 	}
 }
 
@@ -513,6 +553,167 @@ func main() {
 		fail("Sensor steuern sollte mit Fehler beantwortet werden: %v", r)
 	} else {
 		ok("Sensor steuern wird abgelehnt: %v", r.Body["error"])
+	}
+
+	// 12) Shelly 1 Gen4: Eingang am Shelly auf Taster umstellen -> Hilfsgeraete statt Eingang
+	tPrefix := "SHYD4C4B4A40007-"
+	helpers := func(ds []any) map[string]string {
+		out := map[string]string{}
+		for _, d := range ds {
+			id := fmt.Sprint(d.(map[string]any)["deviceId"])
+			for _, k := range []string{"short", "double", "long"} {
+				if strings.HasPrefix(id, tPrefix) && strings.HasSuffix(id, "-"+k) {
+					out[k] = id
+				}
+			}
+		}
+		return out
+	}
+	hasT4Input := func(ds []any) bool {
+		for _, d := range ds {
+			dm := d.(map[string]any)
+			if strings.HasPrefix(fmt.Sprint(dm["deviceId"]), tPrefix) && dm["deviceType"] == "CONTACT_SENSOR" && !strings.Contains(fmt.Sprint(dm["deviceId"]), "-short") && !strings.Contains(fmt.Sprint(dm["deviceId"]), "-double") && !strings.Contains(fmt.Sprint(dm["deviceId"]), "-long") {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasT4Input(devs) && len(helpers(devs)) == 0 {
+		fail("Shelly 1 Gen4 fehlt in der Suche")
+	}
+	if r, err := http.Post("http://192.168.178.44/rpc", "application/json", strings.NewReader(`{"id":1,"method":"Input.SetConfig","params":{"id":0,"config":{"type":"button"}}}`)); err == nil {
+		r.Body.Close()
+	}
+	var hl map[string]string
+	var all []any
+	for i := 0; i < 10 && len(hl) < 3; i++ {
+		time.Sleep(3 * time.Second)
+		did := send("", "DISCOVER_REQUEST", map[string]any{})
+		if r := wait("DISCOVER_RESPONSE", did, 10*time.Second); r != nil {
+			all = r.Body["devices"].([]any)
+			hl = helpers(all)
+		}
+	}
+	if len(hl) != 3 {
+		fail("Taster-Hilfsgeraete fehlen nach Umstellung: %v", hl)
+	} else {
+		for _, d := range all {
+			dm := d.(map[string]any)
+			if strings.HasPrefix(fmt.Sprint(dm["deviceId"]), tPrefix) {
+				validate(dm)
+				log.Printf("  %-26s %-15s %q", dm["deviceId"], dm["deviceType"], dm["friendlyName"])
+			}
+		}
+		if hasT4Input(all) {
+			fail("Eingang wird nach Umstellung auf Taster noch als Kontakt gemeldet")
+		}
+		ok("Eingang auf Taster umgestellt: Hilfsgeraete kurz/doppelt/lang vorhanden")
+	}
+
+	// 13) Einstellungen: Aktionen je Taster
+	tplKey := func(props map[string]any, kind string) string {
+		for k := range props {
+			if strings.HasPrefix(k, "btn_SHYD4C4B4A40007_") && strings.HasSuffix(k, "_"+kind) {
+				return k
+			}
+		}
+		return ""
+	}
+	var props map[string]any
+	id = send("", "CONFIG_TEMPLATE_REQUEST", map[string]any{"languageCode": "de"})
+	if r := wait("CONFIG_TEMPLATE_RESPONSE", id, 15*time.Second); r == nil {
+		fail("keine CONFIG_TEMPLATE_RESPONSE mit Tastern")
+	} else {
+		props = r.Body["properties"].(map[string]any)
+		k := tplKey(props, "short")
+		if k == "" {
+			fail("Einstellung fuer Taster fehlt")
+		} else {
+			p := props[k].(map[string]any)
+			vals := map[string]bool{}
+			for _, v := range p["values"].([]any) {
+				vals[fmt.Sprint(v)] = true
+			}
+			for _, want := range []string{"Umschalten: Stehleuchte · Wohnzimmer", "Rollladen hoch: Rollladen Bad", "Umschalten: Doppelschalter – Spiegel", "Umschalten: Doppelschalter (Kanal 2)", "Gruppe umschalten: Alle Lichter", "Alarmanlage: Vollschutz an", "Abwesenheit (Eco): an"} {
+				if !vals[want] {
+					fail("Aktion %q fehlt in der Auswahl", want)
+				}
+			}
+			if vals["Umschalten: Haustür"] {
+				fail("Kontakt darf nicht schaltbar angeboten werden")
+			}
+			if p["dataType"] != "ENUM" || p["currentValue"] != fmt.Sprint(p["values"].([]any)[0]) {
+				fail("Taster-Einstellung falsch: %v %v", p["dataType"], p["currentValue"])
+			}
+			grp := r.Body["groups"].(map[string]any)[fmt.Sprint(p["groupId"])]
+			ok("Taster-Einstellungen: Gruppe %v, %d Aktionen zur Auswahl", grp.(map[string]any)["friendlyName"], len(vals))
+		}
+	}
+	id = send("", "CONFIG_UPDATE_REQUEST", map[string]any{"languageCode": "de", "properties": map[string]any{
+		tplKey(props, "short"):  "Umschalten: Stehleuchte · Wohnzimmer",
+		tplKey(props, "double"): "Gruppe umschalten: Alle Lichter",
+		tplKey(props, "long"):   "Alarmanlage: Vollschutz an"}})
+	if r := wait("CONFIG_UPDATE_RESPONSE", id, 20*time.Second); r == nil || r.Body["status"] != "APPLIED" {
+		fail("Taster-Aktionen nicht gespeichert: %v", r)
+	} else {
+		ok("Taster-Aktionen gespeichert")
+	}
+	send("", "INCLUSION_EVENT", map[string]any{"deviceIds": []any{hl["short"], hl["double"], hl["long"]}})
+	wait("STATUS_RESPONSE", "", 10*time.Second)
+
+	// 14) Tastendruecke am Shelly
+	push := func(ev string) { http.Get("http://192.168.178.44/sim/push?comp=input:0&event=" + ev) }
+	expect := func(ev, kind, path string, check func(map[string]any) bool) {
+		events = nil
+		push(ev)
+		r := wait("HMIP_SYSTEM_REQUEST", "", 8*time.Second)
+		if r == nil || r.Body["path"] != path || !check(r.Body["body"].(map[string]any)) {
+			fail("%s: erwartete Anfrage %s, bekommen %v", ev, path, r)
+		} else {
+			ok("%s -> %s %s", ev, path, j(r.Body["body"]))
+		}
+		if waitEvent(hl[kind], "contactSensorState", func(f map[string]any) bool { return f["triggered"] == true }, 5*time.Second) == nil {
+			fail("%s: Hilfsgeraet %s loest nicht aus", ev, kind)
+		} else if waitEvent(hl[kind], "contactSensorState", func(f map[string]any) bool { return f["triggered"] == false }, 5*time.Second) == nil {
+			fail("%s: Hilfsgeraet %s setzt sich nicht zurueck", ev, kind)
+		} else {
+			ok("%s: Hilfsgeraet %s loest aus und setzt sich zurueck", ev, kind)
+		}
+	}
+	expect("single_push", "short", "/hmip/device/control/toggleSwitchState", func(b map[string]any) bool {
+		return b["deviceId"] == "3014F711A0000000000000A1" && b["channelIndex"] == 1.0
+	})
+	expect("double_push", "double", "/hmip/group/switching/toggleSwitchState", func(b map[string]any) bool { return b["groupId"] == "g-sw-1" })
+	expect("long_push", "long", "/hmip/home/security/setZonesActivation", func(b map[string]any) bool {
+		z, _ := b["zonesActivation"].(map[string]any)
+		return z["EXTERNAL"] == true && z["INTERNAL"] == true
+	})
+
+	// 15) gespeicherte Auswahl wird angezeigt; Aktion entfernen; unbekannte Aktion
+	id = send("", "CONFIG_TEMPLATE_REQUEST", map[string]any{"languageCode": "de"})
+	if r := wait("CONFIG_TEMPLATE_RESPONSE", id, 15*time.Second); r == nil {
+		fail("keine CONFIG_TEMPLATE_RESPONSE")
+	} else if cv := r.Body["properties"].(map[string]any)[tplKey(props, "short")].(map[string]any)["currentValue"]; cv != "Umschalten: Stehleuchte · Wohnzimmer" {
+		fail("gespeicherte Aktion wird nicht angezeigt: %v", cv)
+	} else {
+		ok("gespeicherte Aktion wird angezeigt")
+	}
+	id = send("", "CONFIG_UPDATE_REQUEST", map[string]any{"properties": map[string]any{tplKey(props, "short"): "– keine Aktion –"}})
+	wait("CONFIG_UPDATE_RESPONSE", id, 20*time.Second)
+	events = nil
+	push("single_push")
+	if r := wait("HMIP_SYSTEM_REQUEST", "", 3*time.Second); r != nil {
+		fail("nach Entfernen der Aktion trotzdem Anfrage: %v", r.Body)
+	} else if waitEvent(hl["short"], "contactSensorState", func(f map[string]any) bool { return f["triggered"] == true }, 5*time.Second) == nil {
+		fail("Hilfsgeraet ohne Aktion loest nicht aus")
+	} else {
+		ok("ohne Aktion: nur das Hilfsgeraet loest aus")
+	}
+	id = send("", "CONFIG_UPDATE_REQUEST", map[string]any{"properties": map[string]any{tplKey(props, "short"): "Umschalten: Gibt es nicht"}})
+	if r := wait("CONFIG_UPDATE_RESPONSE", id, 20*time.Second); r == nil || r.Body["status"] != "FAILED" {
+		fail("unbekannte Aktion sollte abgelehnt werden: %v", r)
+	} else {
+		ok("unbekannte Aktion abgelehnt: %v", r.Body["message"])
 	}
 
 	if fails == 0 {
