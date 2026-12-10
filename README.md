@@ -82,7 +82,7 @@ Für die HCU gibt es die Bridge als eigenes Plugin. Es nutzt die offizielle Conn
 ### Installation
 
 1. In HCUweb (`https://hcu1-XXXX.local`, XXXX = letzte vier Stellen der SGTIN auf der Unterseite) den **Entwicklermodus** aktivieren. Eigene Plugins lassen sich nur in diesem Modus installieren; eQ-3 bietet für HCUs im Entwicklermodus keinen technischen Support.
-2. Die Datei `hcu-shelly-plugin-<version>.tar.gz` aus der aktuellen Beta herunterladen ([Version 1.1.1](../../releases/tag/v1.1.1)) – **nicht entpacken**. Safari auf dem Mac entpackt `.tar.gz` gern automatisch zu `.tar`; dann mit Chrome oder Firefox laden.
+2. Die Datei `hcu-shelly-plugin-<version>.tar.gz` aus der aktuellen Beta herunterladen ([Version 1.1.2](../../releases/tag/v1.1.2)) – **nicht entpacken**. Safari auf dem Mac entpackt `.tar.gz` gern automatisch zu `.tar`; dann mit Chrome oder Firefox laden.
 3. In HCUweb auf der **Plugin-Seite** die Datei hochladen. Die Installation startet automatisch.
 4. Das Plugin sucht die Shellys im Heimnetz selbst. Nach einigen Minuten erscheinen sie im **Posteingang der Homematic IP App**.
 
@@ -97,6 +97,7 @@ Für die HCU gibt es die Bridge als eigenes Plugin. Es nutzt die offizielle Conn
 | Passwort geschützter Shellys | für Shellys mit Passwortschutz (Benutzer `admin`) |
 | Abfrageintervall Gen1-Geräte | Gen2 und neuer melden Änderungen sofort, Gen1 wird abgefragt |
 | Shelly Cloud | Server, Autorisierungsschlüssel und Geräte-IDs – nur nötig für Shellys außerhalb des Heimnetzes |
+| Taster: … | je Taster und Druckart (kurz, doppelt, lang) eine Aktion im Homematic-IP-System: Gerät oder Gruppe umschalten/ein/aus, Rollladen fahren, Alarmanlage, Abwesenheit |
 
 Gen1-Sensoren mit Batterie (H&T, Door/Window) melden neue Werte sofort, wenn in ihrer Weboberfläche unter *Actions* die Aktions-URL eingetragen ist, die das Plugin unter **Status** anzeigt (Port 8588 der HCU).
 
@@ -112,11 +113,18 @@ Gen1-Sensoren mit Batterie (H&T, Door/Window) melden neue Werte sofort, wenn in 
 | Helligkeit (Door/Window, BLU) | Klimasensor mit Helligkeit |
 | Tür-/Fensterkontakt (Door/Window, BLU Door/Window) | Kontakt |
 | Eingang im Schaltermodus | Kontakt |
+| Eingang im Tastermodus (z. B. Shelly 1 Gen4), Gen1-Taster, BLU Button | je Druckart ein Kontakt „… kurz“, „… doppelt“, „… lang“, der bei jedem Druck kurz auslöst – für Automationen in der App |
 | BLU Motion | Bewegungsmelder |
 
 Wartungsdaten (nicht erreichbar, Batterie schwach) werden bei allen Geräten mitgeliefert.
 
-**Noch nicht möglich:** Tastendrücke (Eingänge im Tastermodus, BLU Button), weil die Connect API dafür noch keine Ereignisse kennt, sowie Farbe und Farbtemperatur.
+### Shelly als Taster (z. B. Shelly 1 Gen4)
+
+1. Am Shelly den Eingang auf **Taster** (Button) stellen; soll das Relais nicht selbst schalten, den Ausgang auf **Entkoppelt** (Detached). Das Plugin übernimmt die Änderung sofort.
+2. Direkt schalten: In HCUweb unter **Taster: …** je Druckart auswählen, was passieren soll – z. B. „Umschalten: Deckenlicht · Wohnzimmer“. Die Liste enthält die schaltbaren Geräte, Rollläden und Schaltgruppen der HCU sowie Alarmanlage und Abwesenheit.
+3. Für eigene Automationen: die Geräte „… kurz“, „… doppelt“, „… lang“ aus dem Posteingang übernehmen und in der Homematic IP App als Auslöser verwenden.
+
+**Noch nicht möglich:** Farbe und Farbtemperatur.
 
 ## Voraussetzungen
 
