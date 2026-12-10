@@ -77,8 +77,6 @@ H&T, Door/Window und Flood schlafen die meiste Zeit. Den Sensor einmal hinzufüg
 
 ## Homematic IP Home Control Unit (HCU)
 
-> **Beta:** Das HCU-Plugin ist neu. Es ist mit einer nachgebauten HCU getestet; Rückmeldungen von echten HCUs sind willkommen (gern als [Issue](../../issues)).
-
 Für die HCU gibt es die Bridge als eigenes Plugin. Es nutzt die offizielle Connect API von eQ-3, läuft direkt auf der HCU und meldet jeden Shelly-Kanal als eigenes Gerät. Die Geräte erscheinen im Posteingang der Homematic IP App und lassen sich dort Räumen zuordnen und in Automationen verwenden.
 
 ### Installation
