@@ -96,6 +96,22 @@ func (s *sim) rpc(method string, p map[string]any) (any, *rpcErr) {
 		return s.info, nil
 	case "Sys.GetConfig":
 		return s.config["sys"], nil
+	case "Input.SetConfig": // Eingang umstellen, z. B. {"id":0,"config":{"type":"button"}}
+		k := fmt.Sprintf("input:%d", id)
+		c, _ := s.config[k].(map[string]any)
+		if c == nil {
+			return nil, &rpcErr{-105, "Argument 'id', value " + fmt.Sprint(id) + " not found!"}
+		}
+		for kk, v := range p["config"].(map[string]any) {
+			c[kk] = v
+		}
+		if c["type"] == "button" {
+			s.status[k] = map[string]any{"id": id, "state": nil}
+		} else {
+			s.status[k] = map[string]any{"id": id, "state": false}
+		}
+		go func() { time.Sleep(200 * time.Millisecond); s.event("sys", "config_changed") }()
+		return map[string]any{"restart_required": false}, nil
 	case "Switch.Set":
 		k := fmt.Sprintf("switch:%d", id)
 		c := comp(s, k)
@@ -603,12 +619,20 @@ func main() {
 	}
 	devs["127.0.0.1:8112"] = dm
 
+	// 7) Shelly 1 Gen4 (Eingang zunaechst als Schalter, wird im Test auf Taster umgestellt)
+	t4 := gen2Device("D4C4B4A40007", "S1G4", "S4SW-001X16EU", "Flur Taster")
+	t4.status["switch:0"] = map[string]any{"id": 0, "source": "init", "output": false, "temperature": map[string]any{"tC": 38.2}}
+	t4.status["input:0"] = map[string]any{"id": 0, "state": false}
+	t4.config["switch:0"] = map[string]any{"id": 0, "name": nil, "in_mode": "detached"}
+	t4.config["input:0"] = map[string]any{"id": 0, "name": nil, "type": "switch"}
+	devs["127.0.0.1:8104"] = t4
+
 	// 6) Cloud-Geraet (Shelly Cloud Control API v2) und mDNS-Antworten
 	cl := gen2Device("C0FFEE000001", "Plus1", "SNSW-001X16EU", "Ferienwohnung Licht")
 	cl.status["switch:0"] = map[string]any{"id": 0, "output": false}
 	cl.config["switch:0"] = map[string]any{"id": 0, "name": nil}
 	go serveCloud(cl)
-	lan := map[string]string{"127.0.0.1:8101": "192.168.178.41:80", "127.0.0.1:8102": "192.168.178.42:80", "127.0.0.1:8103": "192.168.178.43:80",
+	lan := map[string]string{"127.0.0.1:8101": "192.168.178.41:80", "127.0.0.1:8102": "192.168.178.42:80", "127.0.0.1:8103": "192.168.178.43:80", "127.0.0.1:8104": "192.168.178.44:80",
 		"127.0.0.1:8111": "192.168.178.51:80", "127.0.0.1:8112": "192.168.178.52:80"}
 	if *realIPs {
 		moved := map[string]*sim{}
